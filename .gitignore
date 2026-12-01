@@ -90,3 +90,5 @@ pnpm-debug.log*
 # Testing & Coverage
 /coverage
 .nyc_output
+
+API.md

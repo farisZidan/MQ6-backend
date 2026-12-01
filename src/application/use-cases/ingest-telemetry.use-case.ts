@@ -14,7 +14,7 @@ import {
 
 export interface TelemetryPayloadDto {
   messageId: string;
-  deviceId: string;
+  deviceCode: string;
   rawValue: number;
   capturedAt: string;
   firmwareVersion?: string;
@@ -29,7 +29,7 @@ export class IngestTelemetryUseCase {
     private readonly dashboardGateway: DashboardGateway,
     @Inject(SYSTEM_SETTING_REPOSITORY_PORT)
     private readonly settingRepo: ISystemSettingRepository,
-    private readonly sendDangerAlertUseCase: SendDangerAlertUseCase, // <-- WAJIB
+    private readonly sendDangerAlertUseCase: SendDangerAlertUseCase,
   ) {}
 
   async execute(payload: TelemetryPayloadDto): Promise<void> {
@@ -38,18 +38,17 @@ export class IngestTelemetryUseCase {
     if (
       !payload ||
       !payload.messageId ||
-      !payload.deviceId ||
+      !payload.deviceCode ||
       payload.rawValue === undefined ||
+      payload.rawValue === null ||
       !payload.capturedAt
     ) {
       this.logger.warn(`[Ingest Rejected] Payload missing required fields`);
       return;
     }
 
-    // 1. Ambil Konfigurasi dari Database
     const dbSettings = await this.settingRepo.getSettings();
 
-    // 2. Buat Instance GasClassifier dengan Konfigurasi DB
     const classifier = new GasClassifier({
       warningThreshold: dbSettings.warningThreshold,
       dangerThreshold: dbSettings.dangerThreshold,
@@ -57,7 +56,6 @@ export class IngestTelemetryUseCase {
       adcMaxValue: dbSettings.adcMaxValue,
     });
 
-    // 3. Validasi menggunakan instance classifier
     if (!classifier.isValidRawValue(payload.rawValue)) {
       this.logger.warn(
         `[Ingest Rejected] Invalid ADC rawValue (${payload.rawValue})`,
@@ -70,13 +68,14 @@ export class IngestTelemetryUseCase {
       return;
     }
 
-    const { messageId, deviceId, rawValue, capturedAt, firmwareVersion } =
+    const { messageId, deviceCode, rawValue, capturedAt, firmwareVersion } =
       payload;
 
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
 
+    let resolvedDeviceId = '';
     let eventToEmitGas: GasEventEntity | null = null;
     let isStatusChanged = false;
     let isDeviceReconnected = false;
@@ -84,19 +83,21 @@ export class IngestTelemetryUseCase {
 
     try {
       let device = await queryRunner.manager.findOneBy(DeviceEntity, {
-        deviceCode: deviceId,
+        deviceCode,
       });
 
       if (!device) {
         device = queryRunner.manager.create(DeviceEntity, {
-          deviceCode: deviceId,
-          name: `Device ${deviceId}`,
+          deviceCode,
+          name: `Device ${deviceCode}`,
           isActive: true,
           connectionStatus: 'ONLINE',
           firmwareVersion: firmwareVersion || undefined,
         });
         await queryRunner.manager.save(device);
       }
+
+      resolvedDeviceId = device.id;
 
       const existingReading = await queryRunner.manager.findOne(
         SensorReadingEntity,
@@ -120,7 +121,6 @@ export class IngestTelemetryUseCase {
       const previousGasStatus =
         (lastReading?.gasStatus as GasStatusType) || 'NORMAL';
 
-      // 4. Klasifikasi menggunakan instance classifier yang baru
       nextGasStatus = classifier.classifyWithHysteresis(
         rawValue,
         previousGasStatus,
@@ -162,7 +162,7 @@ export class IngestTelemetryUseCase {
           deviceId: device.id,
           eventType: 'DEVICE_ONLINE',
           severity: 'INFO',
-          description: `Perangkat ${deviceId} kembali ONLINE`,
+          description: `Perangkat ${deviceCode} kembali ONLINE`,
           occurredAt: receivedAt,
         });
         await queryRunner.manager.save(onlineEvent);
@@ -189,7 +189,8 @@ export class IngestTelemetryUseCase {
     }
 
     this.dashboardGateway.sendSensorUpdate({
-      deviceId,
+      deviceId: resolvedDeviceId,
+      deviceCode,
       rawValue,
       gasStatus: nextGasStatus,
       capturedAt,
@@ -197,12 +198,17 @@ export class IngestTelemetryUseCase {
     });
 
     if (isStatusChanged && eventToEmitGas) {
-      this.dashboardGateway.server.emit('gas:status-change', eventToEmitGas);
-      this.dashboardGateway.server.emit('event:new', eventToEmitGas);
+      const eventPayload = {
+        ...eventToEmitGas,
+        deviceId: resolvedDeviceId,
+        deviceCode,
+      };
+      this.dashboardGateway.server.emit('gas:status-change', eventPayload);
+      this.dashboardGateway.server.emit('event:new', eventPayload);
 
       if (nextGasStatus === 'DANGER') {
         this.sendDangerAlertUseCase
-          .execute(deviceId, rawValue, nextGasStatus)
+          .execute(resolvedDeviceId, rawValue, nextGasStatus)
           .catch((err) => {
             this.logger.error(
               `[Alert Error] Gagal kirim Telegram: ${err.message}`,
@@ -213,7 +219,8 @@ export class IngestTelemetryUseCase {
 
     if (isDeviceReconnected) {
       this.dashboardGateway.server.emit('device:status', {
-        deviceId,
+        deviceId: resolvedDeviceId,
+        deviceCode,
         status: 'ONLINE',
         lastSeen: receivedAt,
       });

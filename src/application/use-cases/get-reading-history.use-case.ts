@@ -19,8 +19,10 @@ export class GetReadingHistoryUseCase {
 
     return {
       items: items.map((r) => ({
-        id: r.id,
-        deviceId: r.device?.deviceCode || r.deviceId,
+        readingId: r.id,
+        deviceId: r.device?.id || r.deviceId,
+        deviceCode: r.device?.deviceCode || null,
+        deviceName: r.device?.name || null,
         messageId: r.messageId,
         rawValue: r.rawValue,
         gasStatus: r.gasStatus,

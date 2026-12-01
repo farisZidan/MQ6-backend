@@ -1,9 +1,11 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
+import { InvalidCredentialsFilter } from './presentation/http/filters/invalid-credentials.filter';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  app.useGlobalFilters(new InvalidCredentialsFilter());
 
   // 1. Konfigurasi CORS (Cross-Origin Resource Sharing)
   app.enableCors({

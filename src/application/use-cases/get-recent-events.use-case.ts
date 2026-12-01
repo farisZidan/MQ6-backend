@@ -12,7 +12,18 @@ export class GetRecentEventsUseCase {
   async execute(page = 1, limit = 20) {
     const [items, total] = await this.eventRepo.findRecent(page, limit);
     return {
-      items,
+      items: items.map((e) => ({
+        eventId: e.id,
+        deviceId: e.device?.id || e.deviceId,
+        deviceCode: e.device?.deviceCode || null,
+        deviceName: e.device?.name || null,
+        eventType: e.eventType,
+        severity: e.severity,
+        previousStatus: e.previousStatus,
+        currentStatus: e.currentStatus,
+        description: e.description,
+        occurredAt: e.occurredAt,
+      })),
       meta: {
         page,
         limit,
