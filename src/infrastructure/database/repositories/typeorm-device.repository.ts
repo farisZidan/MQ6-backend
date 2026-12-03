@@ -53,4 +53,8 @@ export class TypeOrmDeviceRepository implements IDeviceRepository {
       },
     });
   }
+
+  async ping(): Promise<void> {
+    await this.repo.query('SELECT 1');
+  }
 }

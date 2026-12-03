@@ -12,5 +12,6 @@ export interface IDeviceRepository {
   ): Promise<void>;
   findAll(): Promise<DeviceEntity[]>;
   findTimedOutDevices(timeoutThreshold: Date): Promise<DeviceEntity[]>;
+  ping(): Promise<void>;
 }
 export const DEVICE_REPOSITORY_PORT = Symbol('IDeviceRepository');

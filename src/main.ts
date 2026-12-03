@@ -31,7 +31,7 @@ async function bootstrap() {
   );
 
   // 3. Jalankan server
-    await app.listen(3000);
-    console.log(`Application is running on: ${await app.getUrl()}`);
-  }
-  void bootstrap();
+  await app.listen(3000);
+  console.log(`Application is running on: ${await app.getUrl()}`);
+}
+void bootstrap();
