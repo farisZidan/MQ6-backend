@@ -92,3 +92,4 @@ pnpm-debug.log*
 .nyc_output
 
 API.md
+docs/api/
