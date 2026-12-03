@@ -1,29 +1,40 @@
-import { Injectable, Inject } from '@nestjs/common';
-import type { ISensorReadingRepository } from '../ports/sensor-reading.repository.port';
-import { SENSOR_READING_REPOSITORY_PORT } from '../ports/sensor-reading.repository.port';
-import type { IDeviceRepository } from '../ports/device.repository.port';
-import { DEVICE_REPOSITORY_PORT } from '../ports/device.repository.port';
-import type { IGasEventRepository } from '../ports/gas-event.repository.port';
-import { GAS_EVENT_REPOSITORY_PORT } from '../ports/gas-event.repository.port';
+import { Injectable } from '@nestjs/common';
+import { GetLatestReadingUseCase } from './get-latest-reading.use-case';
+import { GetDeviceStatusUseCase } from './get-device-status.use-case';
+import { GetRecentEventsUseCase } from './get-recent-events.use-case';
 
 @Injectable()
 export class GetDashboardSummaryUseCase {
   constructor(
-    @Inject(SENSOR_READING_REPOSITORY_PORT)
-    private readonly readingRepo: ISensorReadingRepository,
-    @Inject(DEVICE_REPOSITORY_PORT)
-    private readonly deviceRepo: IDeviceRepository,
-    @Inject(GAS_EVENT_REPOSITORY_PORT)
-    private readonly eventRepo: IGasEventRepository,
+    private readonly getLatestReadingUseCase: GetLatestReadingUseCase,
+    private readonly getDeviceStatusUseCase: GetDeviceStatusUseCase,
+    private readonly getRecentEventsUseCase: GetRecentEventsUseCase,
   ) {}
 
   async execute() {
-    const latestReading = await this.readingRepo.findLatest();
-    const devices = await this.deviceRepo.findAll();
-    const [recentEvents] = await this.eventRepo.findRecent(1, 5);
+    const [latestReading, devices, recentEvents] = await Promise.all([
+      this.getLatestReadingUseCase.execute(),
+      this.getDeviceStatusUseCase.execute(),
+      this.getRecentEventsUseCase.execute(1, 5),
+    ]);
 
     const deviceMap = new Map(devices.map((d) => [d.id, d]));
-    const primaryDevice = devices[0] || null;
+
+    // Prioritas 1: device dari pembacaan sensor paling akhir
+    // Prioritas 2: device dengan lastSeenAt paling baru
+    const sortedByLastSeen = [...devices].sort((a, b) => {
+      const timeA = a.lastSeenAt ? new Date(a.lastSeenAt).getTime() : 0;
+      const timeB = b.lastSeenAt ? new Date(b.lastSeenAt).getTime() : 0;
+      return timeB - timeA;
+    });
+
+    const activeDevice =
+      (latestReading?.deviceId
+        ? deviceMap.get(latestReading.deviceId)
+        : null) ||
+      latestReading?.device ||
+      sortedByLastSeen[0] ||
+      null;
 
     const readingDevice =
       latestReading?.device ||
@@ -46,14 +57,14 @@ export class GetDashboardSummaryUseCase {
             receivedAt: latestReading.receivedAt,
           }
         : null,
-      deviceStatus: primaryDevice
+      deviceStatus: activeDevice
         ? {
-            deviceId: primaryDevice.id,
-            deviceCode: primaryDevice.deviceCode,
-            deviceName: primaryDevice.name,
-            status: primaryDevice.connectionStatus,
-            lastSeenAt: primaryDevice.lastSeenAt,
-            firmwareVersion: primaryDevice.firmwareVersion,
+            deviceId: activeDevice.id,
+            deviceCode: activeDevice.deviceCode,
+            deviceName: activeDevice.name,
+            status: activeDevice.connectionStatus,
+            lastSeenAt: activeDevice.lastSeenAt,
+            firmwareVersion: activeDevice.firmwareVersion,
           }
         : {
             deviceId: null,
@@ -63,20 +74,17 @@ export class GetDashboardSummaryUseCase {
             lastSeenAt: null,
             firmwareVersion: null,
           },
-      recentEvents: recentEvents.map((e) => {
-        const eventDevice = e.deviceId ? deviceMap.get(e.deviceId) : null;
-        return {
-          eventId: e.id,
-          deviceId: e.deviceId,
-          deviceCode: eventDevice?.deviceCode || null,
-          eventType: e.eventType,
-          severity: e.severity,
-          previousStatus: e.previousStatus,
-          currentStatus: e.currentStatus,
-          description: e.description,
-          occurredAt: e.occurredAt,
-        };
-      }),
+      recentEvents: recentEvents.items.map((e) => ({
+        eventId: e.eventId,
+        deviceId: e.deviceId,
+        deviceCode: e.deviceCode,
+        eventType: e.eventType,
+        severity: e.severity,
+        previousStatus: e.previousStatus,
+        currentStatus: e.currentStatus,
+        description: e.description,
+        occurredAt: e.occurredAt,
+      })),
     };
   }
 }
