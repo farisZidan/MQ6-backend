@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import * as bcrypt from 'bcrypt';
+import { createHash } from 'crypto';
 import { IAuthService } from '../../application/ports/auth.service.port';
 import { Admin } from '../../domain/entities/admin.entity';
 
@@ -9,8 +9,6 @@ export class AuthService implements IAuthService {
   private readonly adminUser: Admin;
 
   constructor(private readonly jwtService: JwtService) {
-    // Untuk MVP satu admin, kita ambil dari .env
-    // Idealnya simpan ke DB, tapi ini lebih simpel untuk P1 awal
     const passwordHash = this.resolvePasswordHash();
 
     this.adminUser = new Admin(
@@ -21,12 +19,23 @@ export class AuthService implements IAuthService {
   }
 
   private resolvePasswordHash(): string {
-    const b64 = process.env.ADMIN_PASSWORD_HASH_B64?.trim();
-    if (b64) {
-      return Buffer.from(b64, 'base64').toString('utf8').trim();
+    // Priority: ADMIN_PASSWORD_HASH (64-char hex SHA-256) > ADMIN_PASSWORD (plain, will be hashed)
+    const explicitHash = process.env.ADMIN_PASSWORD_HASH?.trim();
+    if (explicitHash && explicitHash.length === 64 && /^[a-f0-9]{64}$/i.test(explicitHash)) {
+      return explicitHash.toLowerCase();
     }
 
-    return process.env.ADMIN_PASSWORD_HASH?.trim() || '';
+    const plain = process.env.ADMIN_PASSWORD?.trim();
+    if (plain) {
+      return this.hashPassword(plain);
+    }
+
+    // Default fallback hash for 'admin123' (for dev only)
+    return this.hashPassword('admin123');
+  }
+
+  private hashPassword(plain: string): string {
+    return createHash('sha256').update(plain).digest('hex');
   }
 
   async validateCredentials(
@@ -35,8 +44,8 @@ export class AuthService implements IAuthService {
   ): Promise<Admin | null> {
     if (username !== this.adminUser.username) return null;
 
-    const isMatch = await bcrypt.compare(pass, this.adminUser.passwordHash);
-    if (!isMatch) return null;
+    const inputHash = this.hashPassword(pass);
+    if (inputHash !== this.adminUser.passwordHash) return null;
 
     return this.adminUser;
   }

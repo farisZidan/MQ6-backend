@@ -1,12 +1,24 @@
 // src/presentation/http/controllers/sensors.controller.ts
 import { Controller, Get, Query, BadRequestException } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiOkResponse, ApiQuery } from '@nestjs/swagger';
 import { GetDashboardSummaryUseCase } from '../../../application/use-cases/get-dashboard-summary.use-case';
 import { GetReadingHistoryUseCase } from '../../../application/use-cases/get-reading-history.use-case';
 import { GetRecentEventsUseCase } from '../../../application/use-cases/get-recent-events.use-case';
 import { GetSystemHealthUseCase } from '../../../application/use-cases/get-system-health.use-case';
 import { GetLatestReadingUseCase } from '../../../application/use-cases/get-latest-reading.use-case';
 import { GetDeviceStatusUseCase } from '../../../application/use-cases/get-device-status.use-case';
+import {
+  HistoryQueryDto,
+  EventsQueryDto,
+  DashboardSummaryResponseDto,
+  HealthResponseDto,
+  LatestReadingResponseDto,
+  HistoryResponseDto,
+  EventsResponseDto,
+  DeviceStatusResponseDto,
+} from './dto/sensors.dto';
 
+@ApiTags('Sensors')
 @Controller('api/v1')
 export class SensorsController {
   constructor(
@@ -19,31 +31,34 @@ export class SensorsController {
   ) {}
 
   @Get('dashboard')
+  @ApiOperation({ summary: 'Get dashboard summary' })
+  @ApiOkResponse({ type: DashboardSummaryResponseDto })
   async getDashboard() {
     const data = await this.getDashboardSummaryUseCase.execute();
     return { success: true, data };
   }
 
   @Get('health')
+  @ApiOperation({ summary: 'Get system health status' })
+  @ApiOkResponse({ type: HealthResponseDto })
   async getHealth() {
     return this.getSystemHealthUseCase.execute();
   }
 
   @Get('sensors/latest')
+  @ApiOperation({ summary: 'Get latest sensor reading' })
+  @ApiOkResponse({ type: LatestReadingResponseDto, nullable: true })
   async getLatest() {
     const data = await this.getLatestReadingUseCase.execute();
     return { success: true, data };
   }
 
   @Get('sensors/history')
-  async getHistory(
-    @Query('from') from?: string,
-    @Query('to') to?: string,
-    @Query('page') page = '1',
-    @Query('limit') limit = '50',
-  ) {
-    const fromDate = from ? new Date(from) : undefined;
-    const toDate = to ? new Date(to) : undefined;
+  @ApiOperation({ summary: 'Get sensor reading history' })
+  @ApiOkResponse({ type: HistoryResponseDto })
+  async getHistory(@Query() query: HistoryQueryDto) {
+    const fromDate = query.from ? new Date(query.from) : undefined;
+    const toDate = query.to ? new Date(query.to) : undefined;
 
     if (fromDate && isNaN(fromDate.getTime())) {
       throw new BadRequestException(
@@ -64,23 +79,27 @@ export class SensorsController {
     const data = await this.getReadingHistoryUseCase.execute({
       from: fromDate,
       to: toDate,
-      page: parseInt(page, 10) || 1,
-      limit: parseInt(limit, 10) || 50,
+      page: query.page || 1,
+      limit: query.limit || 50,
     });
 
     return { success: true, data };
   }
 
   @Get('events')
-  async getEvents(@Query('page') page = '1', @Query('limit') limit = '20') {
+  @ApiOperation({ summary: 'Get recent gas events' })
+  @ApiOkResponse({ type: EventsResponseDto })
+  async getEvents(@Query() query: EventsQueryDto) {
     const data = await this.getRecentEventsUseCase.execute(
-      parseInt(page, 10) || 1,
-      parseInt(limit, 10) || 20,
+      query.page || 1,
+      query.limit || 20,
     );
     return { success: true, data };
   }
 
   @Get('devices/status')
+  @ApiOperation({ summary: 'Get all device statuses' })
+  @ApiOkResponse({ type: [DeviceStatusResponseDto] })
   async getDeviceStatus() {
     const data = await this.getDeviceStatusUseCase.execute();
     return { success: true, data };
