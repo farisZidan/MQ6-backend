@@ -199,9 +199,16 @@ export class IngestTelemetryUseCase {
 
     if (isStatusChanged && eventToEmitGas) {
       const eventPayload = {
-        ...eventToEmitGas,
+        id: eventToEmitGas.id,
         deviceId: resolvedDeviceId,
         deviceCode,
+        eventType: eventToEmitGas.eventType,
+        severity: eventToEmitGas.severity,
+        previousStatus: eventToEmitGas.previousStatus,
+        currentStatus: eventToEmitGas.currentStatus,
+        description: eventToEmitGas.description,
+        occurredAt: eventToEmitGas.occurredAt,
+        createdAt: eventToEmitGas.createdAt,
       };
       this.dashboardGateway.server.emit('gas:status-change', eventPayload);
       this.dashboardGateway.server.emit('event:new', eventPayload);

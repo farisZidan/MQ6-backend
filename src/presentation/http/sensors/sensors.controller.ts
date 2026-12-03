@@ -3,10 +3,9 @@ import { Controller, Get, Query, BadRequestException } from '@nestjs/common';
 import { GetDashboardSummaryUseCase } from '../../../application/use-cases/get-dashboard-summary.use-case';
 import { GetReadingHistoryUseCase } from '../../../application/use-cases/get-reading-history.use-case';
 import { GetRecentEventsUseCase } from '../../../application/use-cases/get-recent-events.use-case';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { DeviceEntity } from '../../../infrastructure/database/entities/device.entity';
-import { SensorReadingEntity } from '../../../infrastructure/database/entities/sensor-reading.entity';
+import { GetSystemHealthUseCase } from '../../../application/use-cases/get-system-health.use-case';
+import { GetLatestReadingUseCase } from '../../../application/use-cases/get-latest-reading.use-case';
+import { GetDeviceStatusUseCase } from '../../../application/use-cases/get-device-status.use-case';
 
 @Controller('api/v1')
 export class SensorsController {
@@ -14,10 +13,9 @@ export class SensorsController {
     private readonly getDashboardSummaryUseCase: GetDashboardSummaryUseCase,
     private readonly getReadingHistoryUseCase: GetReadingHistoryUseCase,
     private readonly getRecentEventsUseCase: GetRecentEventsUseCase,
-    @InjectRepository(DeviceEntity)
-    private deviceRepo: Repository<DeviceEntity>,
-    @InjectRepository(SensorReadingEntity)
-    private readingRepo: Repository<SensorReadingEntity>,
+    private readonly getSystemHealthUseCase: GetSystemHealthUseCase,
+    private readonly getLatestReadingUseCase: GetLatestReadingUseCase,
+    private readonly getDeviceStatusUseCase: GetDeviceStatusUseCase,
   ) {}
 
   @Get('dashboard')
@@ -28,31 +26,13 @@ export class SensorsController {
 
   @Get('health')
   async getHealth() {
-    let dbStatus = 'UP';
-    try {
-      await this.deviceRepo.query('SELECT 1');
-    } catch {
-      dbStatus = 'DOWN';
-    }
-
-    return {
-      status: dbStatus === 'UP' ? 'ok' : 'error',
-      timestamp: new Date().toISOString(),
-      services: {
-        database: dbStatus,
-        backend: 'UP',
-      },
-    };
+    return this.getSystemHealthUseCase.execute();
   }
 
   @Get('sensors/latest')
   async getLatest() {
-    const latest = await this.readingRepo.findOne({
-      where: {},
-      order: { capturedAt: 'DESC' },
-      relations: { device: true },
-    });
-    return { success: true, data: latest };
+    const data = await this.getLatestReadingUseCase.execute();
+    return { success: true, data };
   }
 
   @Get('sensors/history')
@@ -102,7 +82,7 @@ export class SensorsController {
 
   @Get('devices/status')
   async getDeviceStatus() {
-    const devices = await this.deviceRepo.find();
-    return { success: true, data: devices };
+    const data = await this.getDeviceStatusUseCase.execute();
+    return { success: true, data };
   }
 }

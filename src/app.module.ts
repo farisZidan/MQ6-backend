@@ -36,6 +36,9 @@ import { GetRecentEventsUseCase } from './application/use-cases/get-recent-event
 import { ManageSettingsUseCase } from './application/use-cases/manage-settings.use-case';
 import { SendDangerAlertUseCase } from './application/use-cases/send-danger-alert.use-case';
 import { HandleTelegramUpdateUseCase } from './application/use-cases/handle-telegram-update.use-case';
+import { GetSystemHealthUseCase } from './application/use-cases/get-system-health.use-case';
+import { GetLatestReadingUseCase } from './application/use-cases/get-latest-reading.use-case';
+import { GetDeviceStatusUseCase } from './application/use-cases/get-device-status.use-case';
 
 // Infrastructure & Presentation Services
 import { MqttClientService } from './infrastructure/mqtt/mqtt-client.service';
@@ -115,6 +118,9 @@ import { AuthModule } from './infrastructure/auth/auth.module';
     ManageSettingsUseCase,
     SendDangerAlertUseCase, // <-- INI JUGA
     HandleTelegramUpdateUseCase,
+    GetSystemHealthUseCase,
+    GetLatestReadingUseCase,
+    GetDeviceStatusUseCase,
 
     // 3. Infrastructure & Presentation Services
     MqttClientService,
