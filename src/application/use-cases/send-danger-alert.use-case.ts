@@ -12,15 +12,15 @@ export class SendDangerAlertUseCase {
   ) {}
 
   async execute(
-    deviceId: string,
+    deviceCode: string,
     rawValue: number,
     status: string,
   ): Promise<void> {
-    this.logger.log(`[Alert] Mempersiapkan alert DANGER untuk ${deviceId}`);
+    this.logger.log(`[Alert] Mempersiapkan alert DANGER untuk ${deviceCode}`);
 
     const message =
       `🚨 *PERINGATAN BAHAYA GAS LPG* 🚨\n\n` +
-      `*Device*: ${deviceId}\n` +
+      `*Device*: ${deviceCode}\n` +
       `*Status*: ${status}\n` +
       `*Nilai ADC*: ${rawValue}\n` +
       `*Waktu*: ${new Date().toLocaleString('id-ID')}\n\n` +

@@ -215,7 +215,7 @@ export class IngestTelemetryUseCase {
 
       if (nextGasStatus === 'DANGER') {
         this.sendDangerAlertUseCase
-          .execute(resolvedDeviceId, rawValue, nextGasStatus)
+          .execute(deviceCode, rawValue, nextGasStatus)
           .catch((err) => {
             this.logger.error(
               `[Alert Error] Gagal kirim Telegram: ${err.message}`,
