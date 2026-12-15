@@ -32,6 +32,9 @@ export class TypeOrmSensorReadingRepository implements ISensorReadingRepository 
     const skip = (page - 1) * limit;
 
     const where: any = {};
+    if (options.deviceCode) {
+      where.device = { deviceCode: options.deviceCode };
+    }
     if (options.from && options.to) {
       where.capturedAt = Between(options.from, options.to);
     } else if (options.from) {

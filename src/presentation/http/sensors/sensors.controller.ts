@@ -77,6 +77,7 @@ export class SensorsController {
     }
 
     const data = await this.getReadingHistoryUseCase.execute({
+      deviceCode: query.deviceCode,
       from: fromDate,
       to: toDate,
       page: query.page || 1,
@@ -93,6 +94,7 @@ export class SensorsController {
     const data = await this.getRecentEventsUseCase.execute(
       query.page || 1,
       query.limit || 20,
+      query.deviceCode,
     );
     return { success: true, data };
   }

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
 import { createHash } from 'crypto';
 import { IAuthService } from '../../application/ports/auth.service.port';
 import { Admin } from '../../domain/entities/admin.entity';
@@ -8,24 +9,28 @@ import { Admin } from '../../domain/entities/admin.entity';
 export class AuthService implements IAuthService {
   private readonly adminUser: Admin;
 
-  constructor(private readonly jwtService: JwtService) {
+  constructor(
+    private readonly jwtService: JwtService,
+    private readonly configService: ConfigService,
+  ) {
     const passwordHash = this.resolvePasswordHash();
 
     this.adminUser = new Admin(
       'admin-01',
-      String(process.env.ADMIN_USERNAME),
+      this.configService.getOrThrow<string>('ADMIN_USERNAME'),
       passwordHash,
     );
   }
 
   private resolvePasswordHash(): string {
     // Priority: ADMIN_PASSWORD_HASH (64-char hex SHA-256) > ADMIN_PASSWORD (plain, will be hashed)
-    const explicitHash = process.env.ADMIN_PASSWORD_HASH?.trim();
+    const explicitHash =
+      this.configService.get<string>('ADMIN_PASSWORD_HASH')?.trim();
     if (explicitHash && explicitHash.length === 64 && /^[a-f0-9]{64}$/i.test(explicitHash)) {
       return explicitHash.toLowerCase();
     }
 
-    const plain = process.env.ADMIN_PASSWORD?.trim();
+    const plain = this.configService.get<string>('ADMIN_PASSWORD')?.trim();
     if (plain) {
       return this.hashPassword(plain);
     }

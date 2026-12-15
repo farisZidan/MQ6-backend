@@ -2,7 +2,7 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
-import { ConfigModule, ConfigService } from '@nestjs/config'; // <-- Tambahkan ini
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service';
 import { JwtStrategy } from './jwt.strategy';
 import { AUTH_SERVICE_TOKEN } from '../../application/ports/auth.service.port';
@@ -12,19 +12,12 @@ import { AuthController } from '../../presentation/http/auth/auth.controller';
 @Module({
   imports: [
     PassportModule.register({ defaultStrategy: 'jwt' }),
-    // Gunakan registerAsync agar ConfigService sudah siap
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: async (configService: ConfigService) => {
-        const secret = configService.get<string>('JWT_SECRET');
-        console.log(
-          '=== JWT MODULE SECRET ===',
-          secret?.substring(0, 5) + '...',
-        );
-
         return {
-          secret: secret,
+          secret: configService.getOrThrow<string>('JWT_SECRET'),
           signOptions: {
             expiresIn: (configService.get<string>('JWT_EXPIRES_IN') ||
               '1d') as any,

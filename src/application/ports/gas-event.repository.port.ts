@@ -5,6 +5,7 @@ export interface IGasEventRepository {
   findRecent(
     page?: number,
     limit?: number,
+    deviceCode?: string,
   ): Promise<[GasEventEntity[], number]>;
 }
 export const GAS_EVENT_REPOSITORY_PORT = Symbol('IGasEventRepository');

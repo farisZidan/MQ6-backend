@@ -9,20 +9,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   private readonly logger = new Logger(JwtStrategy.name);
 
   constructor(private readonly configService: ConfigService) {
-    // Ambil secret dari ConfigService (dijamin sudah termuat)
-    const secret = configService.get<string>('JWT_SECRET');
-
-    if (!secret) {
-      throw new Error('FATAL: JWT_SECRET tidak ditemukan di .env!');
-    }
-
-    // Log untuk memastikan secret yang dipakai sama dengan saat login
-    console.log('=== JWT STRATEGY SECRET ===', secret.substring(0, 5) + '...');
+    const secret = configService.getOrThrow<string>('JWT_SECRET');
 
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: secret, // <-- Gunakan variabel dari ConfigService
+      secretOrKey: secret,
     });
   }
 

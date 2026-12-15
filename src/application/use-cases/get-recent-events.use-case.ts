@@ -9,8 +9,12 @@ export class GetRecentEventsUseCase {
     private readonly eventRepo: IGasEventRepository,
   ) {}
 
-  async execute(page = 1, limit = 20) {
-    const [items, total] = await this.eventRepo.findRecent(page, limit);
+  async execute(page = 1, limit = 20, deviceCode?: string) {
+    const [items, total] = await this.eventRepo.findRecent(
+      page,
+      limit,
+      deviceCode,
+    );
     return {
       items: items.map((e) => ({
         eventId: e.id,

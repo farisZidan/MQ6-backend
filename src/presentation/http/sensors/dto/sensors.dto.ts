@@ -1,5 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsOptional, IsISO8601, IsInt, Min, Max } from 'class-validator';
+import {
+  IsOptional,
+  IsISO8601,
+  IsInt,
+  Min,
+  Max,
+  IsString,
+  IsNotEmpty,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 // Response DTOs
@@ -119,6 +127,12 @@ export class HealthResponseDto {
 
 // Query DTOs
 export class HistoryQueryDto {
+  @ApiProperty({ required: false, example: 'DEV-001' })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  deviceCode?: string;
+
   @ApiProperty({ required: false, example: '2026-12-01T00:00:00.000Z' })
   @IsOptional()
   @IsISO8601()
@@ -170,6 +184,12 @@ export class HistoryResponseDto {
 }
 
 export class EventsQueryDto {
+  @ApiProperty({ required: false, example: 'DEV-001' })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  deviceCode?: string;
+
   @ApiProperty({ required: false, default: 1, example: 1 })
   @IsOptional()
   @Type(() => Number)

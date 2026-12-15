@@ -12,11 +12,17 @@ export class TypeOrmGasEventRepository implements IGasEventRepository {
     private readonly repo: Repository<GasEventEntity>,
   ) {}
 
-  async findRecent(page = 1, limit = 20): Promise<[GasEventEntity[], number]> {
+  async findRecent(
+    page = 1,
+    limit = 20,
+    deviceCode?: string,
+  ): Promise<[GasEventEntity[], number]> {
     const take = Math.min(limit, 100);
     const skip = (page - 1) * take;
+    const where = deviceCode ? { device: { deviceCode } } : {};
 
     return this.repo.findAndCount({
+      where,
       order: { occurredAt: 'DESC' },
       take,
       skip,

@@ -1,6 +1,6 @@
 // src/app.module.ts
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ScheduleModule } from '@nestjs/schedule';
 import { PassportModule } from '@nestjs/passport';
@@ -59,21 +59,25 @@ import { AuthModule } from './infrastructure/auth/auth.module';
     ScheduleModule.forRoot(),
     PassportModule,
     HttpModule,
-    TypeOrmModule.forRoot({
-      type: 'postgres',
-      host: process.env.DB_HOST,
-      port: parseInt(String(process.env.DB_PORT), 10),
-      username: process.env.DB_USER,
-      password: process.env.DB_PASSWORD,
-      database: process.env.DB_NAME,
-      entities: [
-        DeviceEntity,
-        SensorReadingEntity,
-        GasEventEntity,
-        SystemSettingEntity,
-        TelegramSubscriberEntity, // <-- WAJIB: Agar tabel dibuat
-      ],
-      synchronize: true,
+    TypeOrmModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        type: 'postgres',
+        host: configService.getOrThrow<string>('DB_HOST'),
+        port: parseInt(configService.get<string>('DB_PORT', '5432'), 10),
+        username: configService.getOrThrow<string>('DB_USER'),
+        password: configService.getOrThrow<string>('DB_PASSWORD'),
+        database: configService.getOrThrow<string>('DB_NAME'),
+        entities: [
+          DeviceEntity,
+          SensorReadingEntity,
+          GasEventEntity,
+          SystemSettingEntity,
+          TelegramSubscriberEntity,
+        ],
+        synchronize: true,
+      }),
     }),
     TypeOrmModule.forFeature([
       DeviceEntity,

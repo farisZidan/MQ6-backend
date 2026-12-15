@@ -4,6 +4,7 @@ import {
   OnModuleInit,
   OnModuleDestroy,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as mqtt from 'mqtt';
 
 @Injectable()
@@ -11,13 +12,14 @@ export class MqttClientService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(MqttClientService.name);
   private client: mqtt.MqttClient;
 
+  constructor(private readonly configService: ConfigService) {}
+
   onModuleInit() {
-    const brokerUrl =
-      String(process.env.MQTT_BROKER_URL);
+    const brokerUrl = this.configService.getOrThrow<string>('MQTT_BROKER_URL');
 
     const options: mqtt.IClientOptions = {
-      username: process.env.MQTT_USERNAME,
-      password: process.env.MQTT_PASSWORD,
+      username: this.configService.get<string>('MQTT_USERNAME'),
+      password: this.configService.get<string>('MQTT_PASSWORD'),
       clientId: `nest_backend_${Math.random().toString(16).substring(2, 8)}`,
       clean: true,
       reconnectPeriod: 3000,

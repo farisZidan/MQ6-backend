@@ -2,6 +2,7 @@
 import { SensorReadingEntity } from '../../infrastructure/database/entities/sensor-reading.entity';
 
 export interface HistoryFilterOptions {
+  deviceCode?: string;
   from?: Date;
   to?: Date;
   page?: number;
