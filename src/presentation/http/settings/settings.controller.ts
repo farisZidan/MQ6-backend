@@ -5,8 +5,6 @@ import { ManageSettingsUseCase } from '../../../application/use-cases/manage-set
 import { UpdateSettingsDto, SettingsResponseDto } from './dto/settings.dto';
 
 @ApiTags('Settings')
-@ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
 @Controller('api/v1/settings')
 export class SettingsController {
   constructor(private readonly manageSettingsUseCase: ManageSettingsUseCase) {}
@@ -19,6 +17,8 @@ export class SettingsController {
     return { success: true, data: settings };
   }
 
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   @Patch()
   @ApiOperation({ summary: 'Update system settings' })
   @ApiOkResponse({ type: SettingsResponseDto })

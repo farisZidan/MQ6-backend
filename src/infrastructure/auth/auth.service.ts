@@ -13,7 +13,7 @@ export class AuthService implements IAuthService {
 
     this.adminUser = new Admin(
       'admin-01',
-      process.env.ADMIN_USERNAME || 'Atmin',
+      String(process.env.ADMIN_USERNAME),
       passwordHash,
     );
   }
@@ -29,9 +29,7 @@ export class AuthService implements IAuthService {
     if (plain) {
       return this.hashPassword(plain);
     }
-
-    // Default fallback hash for 'admin123' (for dev only)
-    return this.hashPassword('admin123');
+    throw new Error('No valid password hash or plain text password provided');
   }
 
   private hashPassword(plain: string): string {

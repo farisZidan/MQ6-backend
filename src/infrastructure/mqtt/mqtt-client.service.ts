@@ -13,7 +13,7 @@ export class MqttClientService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     const brokerUrl =
-      process.env.MQTT_BROKER_URL || 'mqtt://192.168.18.202:1883';
+      String(process.env.MQTT_BROKER_URL);
 
     const options: mqtt.IClientOptions = {
       username: process.env.MQTT_USERNAME,
