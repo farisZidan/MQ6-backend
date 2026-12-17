@@ -5,6 +5,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ScheduleModule } from '@nestjs/schedule';
 import { PassportModule } from '@nestjs/passport';
 import { HttpModule } from '@nestjs/axios';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 
 // Entities (Database Layer)
 import { DeviceEntity } from './infrastructure/database/entities/device.entity';
@@ -49,6 +51,7 @@ import { SensorsController } from './presentation/http/sensors/sensors.controlle
 import { SettingsController } from './presentation/http/settings/settings.controller';
 import { TelegramAdapter } from './infrastructure/notifications/telegram.adapter';
 import { TelegramBotService } from './infrastructure/notifications/telegram-bot.service';
+import { HttpRequestLoggingInterceptor } from './presentation/http/interceptors/http-request-logging.interceptor';
 
 // Authentication
 import { AuthModule } from './infrastructure/auth/auth.module';
@@ -59,6 +62,12 @@ import { AuthModule } from './infrastructure/auth/auth.module';
     ScheduleModule.forRoot(),
     PassportModule,
     HttpModule,
+    ThrottlerModule.forRoot([
+      {
+        ttl: Number(process.env.THROTTLE_TTL_SECONDS ?? 60) * 1000,
+        limit: Number(process.env.THROTTLE_LIMIT ?? 100),
+      },
+    ]),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -76,7 +85,9 @@ import { AuthModule } from './infrastructure/auth/auth.module';
           SystemSettingEntity,
           TelegramSubscriberEntity,
         ],
-        synchronize: true,
+        synchronize: false,
+        migrations: [__dirname + '/migrations/*.{ts,js}'],
+        migrationsRun: process.env.NODE_ENV !== 'test',
       }),
     }),
     TypeOrmModule.forFeature([
@@ -90,6 +101,8 @@ import { AuthModule } from './infrastructure/auth/auth.module';
   ],
   controllers: [SensorsController, SettingsController],
   providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_INTERCEPTOR, useClass: HttpRequestLoggingInterceptor },
     // 1. Binding Interface Port ke Implementasi
     { provide: DEVICE_REPOSITORY_PORT, useClass: TypeOrmDeviceRepository },
     {

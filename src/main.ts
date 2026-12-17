@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { InvalidCredentialsFilter } from './presentation/http/filters/invalid-credentials.filter';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -29,6 +30,15 @@ async function bootstrap() {
       transform: true, // Otomatis ubah tipe data (misal string ke number di query param)
     }),
   );
+
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('MQ6 IoT API')
+    .setDescription('API monitoring dan kontrol perangkat LPG MQ6')
+    .setVersion('1.0')
+    .addBearerAuth()
+    .build();
+  const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
+  SwaggerModule.setup('docs', app, swaggerDocument);
 
   // 3. Jalankan server
   await app.listen(3000);

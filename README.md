@@ -57,6 +57,21 @@ $ npm run test:e2e
 $ npm run test:cov
 ```
 
+## API Documentation
+
+Swagger documentation is generated from the NestJS controllers and DTOs when the
+application starts. The `@nestjs/swagger` CLI plugin reads DTO property types,
+class-validator rules, and comments during compilation, so DTO properties do not
+need individual `@ApiProperty()` decorators.
+
+Start the application and open:
+
+- Swagger UI: `http://localhost:3000/docs`
+- OpenAPI JSON: `http://localhost:3000/docs-json`
+
+The Swagger plugin is configured in `nest-cli.json`; rebuild the application
+after changing DTOs so the generated schema stays up to date.
+
 ## Deployment
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.

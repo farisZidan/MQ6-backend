@@ -6,13 +6,20 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as mqtt from 'mqtt';
+import { CircuitBreaker } from '../resilience/circuit-breaker';
 
 @Injectable()
 export class MqttClientService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(MqttClientService.name);
   private client: mqtt.MqttClient;
+  private readonly circuitBreaker: CircuitBreaker;
 
-  constructor(private readonly configService: ConfigService) {}
+  constructor(private readonly configService: ConfigService) {
+    this.circuitBreaker = new CircuitBreaker(
+      Number(this.configService.get<number>('CIRCUIT_FAILURE_THRESHOLD', 5)),
+      Number(this.configService.get<number>('CIRCUIT_RESET_TIMEOUT_MS', 30000)),
+    );
+  }
 
   onModuleInit() {
     const brokerUrl = this.configService.getOrThrow<string>('MQTT_BROKER_URL');
@@ -69,13 +76,22 @@ export class MqttClientService implements OnModuleInit, OnModuleDestroy {
   }
 
   subscribe(topic: string, callback: (topic: string, payload: Buffer) => void) {
-    this.client.subscribe(topic, { qos: 1 }, (err) => {
-      if (!err) {
-        this.logger.log(`[MQTT] Berhasil subscribe ke topic: ${topic}`);
-      } else {
-        this.logger.error(`[MQTT] Gagal subscribe: ${err.message}`);
-      }
-    });
+    void this.circuitBreaker
+      .execute(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            this.client.subscribe(topic, { qos: 1 }, (err) => {
+              if (err) reject(err);
+              else resolve();
+            });
+          }),
+      )
+      .then(() => this.logger.log(`[MQTT] Berhasil subscribe ke topic: ${topic}`))
+      .catch((err) =>
+        this.logger.error(
+          `[MQTT] Gagal subscribe ke ${topic}: ${err.message}`,
+        ),
+      );
 
     this.client.on('message', callback);
   }

@@ -9,11 +9,13 @@ import {
 import type {
   ITelegramSubscriberRepository
 } from '../../application/ports/telegram-subscriber.repository.port';
+import { CircuitBreaker } from '../resilience/circuit-breaker';
 
 @Injectable()
 export class TelegramAdapter implements INotificationPort {
   private readonly logger = new Logger(TelegramAdapter.name);
   private readonly botToken: string;
+  private readonly circuitBreaker: CircuitBreaker;
 
   constructor(
     private readonly httpService: HttpService,
@@ -22,6 +24,10 @@ export class TelegramAdapter implements INotificationPort {
     private readonly subscriberRepo: ITelegramSubscriberRepository,
   ) {
     this.botToken = this.configService.get<string>('TELEGRAM_BOT_TOKEN') || '';
+    this.circuitBreaker = new CircuitBreaker(
+      Number(this.configService.get<number>('CIRCUIT_FAILURE_THRESHOLD', 5)),
+      Number(this.configService.get<number>('CIRCUIT_RESET_TIMEOUT_MS', 30000)),
+    );
   }
 
   // Kirim ke semua pelanggan
@@ -37,12 +43,14 @@ export class TelegramAdapter implements INotificationPort {
     const url = `https://api.telegram.org/bot${this.botToken}/sendMessage`;
 
     const promises = subscribers.map((sub) =>
-      lastValueFrom(
-        this.httpService.post(url, {
-          chat_id: sub.chatId,
-          text: message,
-          parse_mode: 'Markdown',
-        }),
+      this.circuitBreaker.execute(() =>
+        lastValueFrom(
+          this.httpService.post(url, {
+            chat_id: sub.chatId,
+            text: message,
+            parse_mode: 'Markdown',
+          }),
+        ),
       ).catch((err) =>
         this.logger.error(
           `[Telegram] Gagal kirim ke ${sub.chatId}: ${err.message}`,
@@ -62,11 +70,13 @@ export class TelegramAdapter implements INotificationPort {
     const url = `https://api.telegram.org/bot${this.botToken}/sendMessage`;
 
     try {
-      await lastValueFrom(
-        this.httpService.post(url, {
-          chat_id: chatId,
-          text: message,
-        }),
+      await this.circuitBreaker.execute(() =>
+        lastValueFrom(
+          this.httpService.post(url, {
+            chat_id: chatId,
+            text: message,
+          }),
+        ),
       );
     } catch (error: any) {
       this.logger.error(
